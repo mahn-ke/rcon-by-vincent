@@ -37,7 +37,7 @@ function emptyRow(text, columns) {
 }
 
 const actions = {
-  key_added: () => 'Key created',
+  key_added: () => 'Key added',
   key_removed: () => 'Key removed',
   player_added: ({ player, status }) => ({
     done: `${player} added`,
@@ -71,7 +71,6 @@ function renderKeys() {
       if (!confirm(`Remove the key for ${key.name}? It stops working right away. Players it added stay.`)) return;
       run(async () => {
         await api(`/api/keys/${key.id}`, { method: 'DELETE' });
-        $('#new-key').hidden = true;
         await load();
       }, remove);
     });
@@ -106,19 +105,11 @@ $('#key-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   run(async () => {
-    const key = await api('/api/keys', { method: 'POST', body: { name: form.elements.name.value } });
-    $('#new-key-name').textContent = key.name;
-    $('#new-key-secret').textContent = key.secret;
-    $('#copy').textContent = 'Copy';
-    $('#new-key').hidden = false;
+    await api('/api/keys', { method: 'POST', body: { secret: form.elements.secret.value, name: form.elements.name.value } });
     form.reset();
     await load();
   }, form.querySelector('button'));
 });
-$('#copy').addEventListener('click', () => run(async () => {
-  await navigator.clipboard.writeText($('#new-key-secret').textContent);
-  $('#copy').textContent = 'Copied';
-}));
 $('#filter').addEventListener('input', renderAudit);
 $('#players-only').addEventListener('change', renderAudit);
 $('#logout').addEventListener('click', () => run(async () => {

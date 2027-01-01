@@ -3,9 +3,9 @@
 Lets people add themselves to the [Minecraft server](https://github.com/mahn-ke/minecraft-by-vincent) with their username and a secret key.
 
 - `/` asks for a Minecraft username and a secret key. With a valid key the player joins the whitelist and the LuckPerms group `member`, and the server moves them from spectator to survival. This also works before they have joined for the first time.
-- `/admin` signs in through Keycloak. Accounts without the admin role are sent back to `/`. Admins create and remove secret keys there, each named after the person it is for, and see the audit log.
+- `/admin` signs in through Keycloak. Accounts without the admin role are sent back to `/`. Admins add and remove secret keys there, each with a display name for the person it is for, and see the audit log.
 
-Keys can be used any number of times and are shown only once, when they are created; the database keeps a hash. The audit log records which key added which player, and who created or removed keys. It stays when a key is removed. Removing a key does not remove the players it added.
+Admins choose the keys themselves (at least 8 characters). Keys can be used any number of times and cannot be shown again, because the database only keeps a hash. The audit log records which key added which player, and who added or removed keys. It stays when a key is removed. Removing a key does not remove the players it added.
 
 ## Configuration
 

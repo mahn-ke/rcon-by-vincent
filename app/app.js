@@ -22,7 +22,7 @@ export function createApp({ store, auth, lookUpPlayer, approve }) {
     const { username, secret } = req.body ?? {};
     if (typeof username !== 'string' || typeof secret !== 'string') return fail(400, 'incomplete request');
 
-    const key = store.findKey(secret);
+    const key = store.findKey(secret.trim());
     if (!key) return fail(403, 'unknown or removed key');
     // Minecraft usernames are 3-16 characters, alphanumeric and underscore
     if (!/^[a-zA-Z0-9_]{3,16}$/.test(username)) return fail(400, 'invalid username');

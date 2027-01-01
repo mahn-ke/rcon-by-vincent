@@ -2,16 +2,10 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createHash, randomInt, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 const SESSION_COOKIE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-// Without characters that look alike (0/O, 1/I/L)
-const KEY_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
-const randomKey = () => Array.from({ length: 4 }, () =>
-  Array.from({ length: 5 }, () => KEY_ALPHABET[randomInt(KEY_ALPHABET.length)]).join('')).join('-');
-// Case, spaces and dashes don't matter when a key is typed in
-const normalizeKey = (secret) => secret.toUpperCase().replace(/[^0-9A-Z]/g, '');
 
 export function openStore(file, { now = Date.now } = {}) {
   if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
@@ -61,6 +55,8 @@ export function openStore(file, { now = Date.now } = {}) {
     activeKeyByName: db.prepare('SELECT id FROM keys WHERE name = ? COLLATE NOCASE AND removed_at IS NULL'),
     activeKeyByHash: db.prepare('SELECT id, name FROM keys WHERE hash = ? AND removed_at IS NULL'),
     insertKey: db.prepare('INSERT INTO keys (name, hash, created_at) VALUES (?, ?, ?)'),
+    // Lets a removed key's secret be used for a new one
+    releaseHash: db.prepare("UPDATE keys SET hash = 'removed-' || id WHERE hash = ? AND removed_at IS NOT NULL"),
     removeKey: db.prepare('UPDATE keys SET removed_at = ? WHERE id = ?'),
     insertAudit: db.prepare(`INSERT INTO audit (at, event, key_id, key_name, admin, player, player_uuid, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -92,13 +88,13 @@ export function openStore(file, { now = Date.now } = {}) {
     listAudit: () => statements.listAudit.all(),
     hasKeyNamed: (name) => Boolean(statements.activeKeyByName.get(name)),
 
-    // The secret itself is returned once and never stored.
-    addKey(name, admin) {
-      const secret = randomKey();
+    // Only a hash of the secret is stored.
+    addKey(name, secret, admin) {
       return transaction(() => {
-        const id = Number(statements.insertKey.run(name, hash(normalizeKey(secret)), now()).lastInsertRowid);
+        statements.releaseHash.run(hash(secret));
+        const id = Number(statements.insertKey.run(name, hash(secret), now()).lastInsertRowid);
         statements.insertAudit.run(now(), 'key_added', id, name, admin, null, null, 'done');
-        return { id, name, secret };
+        return { id, name };
       });
     },
 
@@ -112,7 +108,7 @@ export function openStore(file, { now = Date.now } = {}) {
       });
     },
 
-    findKey: (secret) => statements.activeKeyByHash.get(hash(normalizeKey(secret))) ?? null,
+    findKey: (secret) => statements.activeKeyByHash.get(hash(secret)) ?? null,
 
     // Written before the server is told, so nobody gets in without an entry.
     startPlayer: (key, player) =>

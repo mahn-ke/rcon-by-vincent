@@ -22,17 +22,16 @@
       <h2 id="keys-title">Secret keys</h2>
       <p class="hint">Make one key per person you trust. They can add any number of players with it, and the log shows whose key was used.</p>
       <form id="key-form" class="row">
-        <label for="key-name">Who is it for?</label>
+        <label for="key-secret">Secret Key</label>
+        <input id="key-secret" name="secret" minlength="8" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <label for="key-name">Display Name</label>
         <input id="key-name" name="name" maxlength="60" autocomplete="off" required>
-        <button type="submit">Create key</button>
+        <button type="submit">Add key</button>
       </form>
-      <div id="new-key" class="new-key" role="status" hidden>
-        <p>Key for <strong id="new-key-name"></strong>. Copy it now, it won't be shown again.</p>
-        <div class="row"><code id="new-key-secret"></code><button type="button" id="copy" class="secondary">Copy</button></div>
-      </div>
+      <p class="hint">At least 8 characters. Upper and lower case matter. Note the key before adding it, it can't be shown again.</p>
       <div class="scroll">
         <table>
-          <thead><tr><th>Name</th><th>Created</th><th>Players added</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Display Name</th><th>Created</th><th>Players added</th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody id="keys"></tbody>
         </table>
       </div>
