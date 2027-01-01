@@ -6,12 +6,24 @@ services:
     environment:
       - RCON_SERVER=${RCON_SERVER}
       - RCON_PASSWORD=${RCON_PASSWORD}
-      - ALLOWLIST_SECRET=${ALLOWLIST_SECRET}
+      # Admin page /admin: Keycloak client and repository secrets from mahn-ke/repos
+      # (oauth_clients); without them /admin answers 503
+      - OAUTH_URL=${OAUTH_URL:-}
+      - OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID:-}
+      - OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET:-}
+      - APP_BASE_URL=https://rcon.by.vincent.mahn.ke
+      - DATA_DIR=/app/data
       - PORT=3000
     ports:
       - "3016:3000"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/"]
+      test: ["CMD", "curl", "-f", "http://localhost:3000/healthz"]
       interval: 30s
       timeout: 10s
       retries: 5
+    volumes:
+      # Secret keys and the audit log
+      - data:/app/data
+
+volumes:
+  data:
