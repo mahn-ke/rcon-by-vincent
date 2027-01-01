@@ -121,20 +121,19 @@ test('there is no valid key at first', async (t) => {
 test('a key works repeatedly until it is removed; the audit log stays', async (t) => {
   const { store, adminApi, join, approved } = await setup(t);
   const api = await adminApi();
-  const first = (await api('/keys', 'POST', { name: '  Example   Person ' })).body;
-  const second = (await api('/keys', 'POST', { name: 'Someone Else' })).body;
+  const first = (await api('/keys', 'POST', { name: '  Example   Person ', secret: ' Example-key 1ä! ' })).body;
+  await api('/keys', 'POST', { name: 'Someone Else', secret: 'example-key-2' });
   assert.equal(first.name, 'Example Person');
-  assert.match(first.secret, /^([2-9A-Z]{5}-){3}[2-9A-Z]{5}$/);
-
-  assert.equal(await join(first.secret), 200);
-  assert.equal(await join(first.secret.toLowerCase().replaceAll('-', ' ')), 200);
+  assert.equal(await join('Example-key 1ä!'), 200);
+  assert.equal(await join(' Example-key 1ä! '), 200);
+  assert.equal(await join('example-key 1ä!'), 403);
   assert.deepEqual(approved, [STEVE, STEVE]);
   assert.equal((await api('/state')).body.keys.find(({ id }) => id === first.id).players, 1);
 
   assert.equal((await api(`/keys/${first.id}`, 'DELETE')).status, 204);
   assert.equal((await api(`/keys/${first.id}`, 'DELETE')).status, 404);
-  assert.equal(await join(first.secret), 403);
-  assert.equal(await join(second.secret), 200);
+  assert.equal(await join('Example-key 1ä!'), 403);
+  assert.equal(await join('example-key-2'), 200);
 
   const { keys, audit } = (await api('/state')).body;
   assert.deepEqual(keys.map(({ name }) => name), ['Someone Else']);
@@ -146,26 +145,31 @@ test('a key works repeatedly until it is removed; the audit log stays', async (t
     ['key_added', 'Someone Else', null, 'example-admin'],
     ['key_added', 'Example Person', null, 'example-admin']
   ]);
-  assert.doesNotMatch(JSON.stringify({ keys, audit, rows: store.db.prepare('SELECT * FROM keys').all() }), new RegExp(second.secret));
+  assert.doesNotMatch(JSON.stringify({ keys, audit, rows: store.db.prepare('SELECT * FROM keys').all() }), /example-key/i);
 });
 
 test('the database refuses to delete or rewrite history', async (t) => {
   const { store } = await setup(t);
-  store.addKey('Example', 'example-admin');
+  store.addKey('Example', 'example-key', 'example-admin');
   assert.throws(() => store.db.exec('DELETE FROM audit'), /append-only/);
   assert.throws(() => store.db.exec("UPDATE audit SET key_name = 'x'"), /append-only/);
   assert.throws(() => store.db.exec('DELETE FROM keys'), /never deleted/);
 });
 
-test('names must be present and unique among active keys', async (t) => {
-  const { adminApi } = await setup(t);
+test('display names and secret keys must be valid and unique among active keys', async (t) => {
+  const { adminApi, join } = await setup(t);
   const api = await adminApi();
-  assert.equal((await api('/keys', 'POST', { name: ' ' })).status, 400);
-  assert.equal((await api('/keys', 'POST', { name: 'x'.repeat(61) })).status, 400);
-  const { body } = await api('/keys', 'POST', { name: 'Example' });
-  assert.equal((await api('/keys', 'POST', { name: 'example' })).status, 409);
+  const add = (name, secret) => api('/keys', 'POST', { name, secret });
+  assert.equal((await add(' ', 'example-key')).status, 400);
+  assert.equal((await add('x'.repeat(61), 'example-key')).status, 400);
+  assert.equal((await add('Example', undefined)).status, 400);
+  assert.equal((await add('Example', ' short   ')).status, 400);
+  const { body } = await add('Example', 'example-key');
+  assert.equal((await add('example', 'another-key')).status, 409);
+  assert.equal((await add('Another', 'example-key')).status, 409);
   await api(`/keys/${body.id}`, 'DELETE');
-  assert.equal((await api('/keys', 'POST', { name: 'example' })).status, 201);
+  assert.equal((await add('example', 'example-key')).status, 201);
+  assert.equal(await join('example-key'), 200);
 });
 
 test('other sites cannot use an admin\'s session', async (t) => {
@@ -179,7 +183,8 @@ test('other sites cannot use an admin\'s session', async (t) => {
 
 test('failures are logged as failed, unknown accounts and bad names not at all', async (t) => {
   const { store, join } = await setup(t, { approve: async () => { throw new Error('offline'); } });
-  const { secret } = store.addKey('Example', 'example-admin');
+  const secret = 'example-key';
+  store.addKey('Example', secret, 'example-admin');
   assert.equal(await join(secret, 'zz_no_such'), 400);
   assert.equal(await join(secret, 'a b; op me'), 400);
   assert.equal(await join(secret), 502);
