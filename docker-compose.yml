@@ -1,7 +1,7 @@
 #http
 services:
   app:
-    image: ghcr.io/mahn-ke/rcon-by-vincent:latest@sha256:53d71eca15e6c946cdf31d43ea7d3511b676c3a27a652a55967a60ae64c4efb5
+    image: ghcr.io/mahn-ke/rcon-by-vincent:latest@sha256:8082cfae29d6d68695ec4fea74e73a628bebc1b31df2341335977d4ecfbee27f
     restart: on-failure:5
     environment:
       - RCON_SERVER=${RCON_SERVER}
