@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "express": "^5.0.0",
-    "jose": "6.3.1",
+    "jose": "6.3.2",
     "rcon-srcds": "^2.1.1"
   }
 }
